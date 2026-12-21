@@ -991,6 +991,21 @@ body.mode-report .fab-report {
   font-size: 14px;
 }
 
+/* 覆蓋 Leaflet 預設的 .leaflet-container a { color: #0078A8 }，確保導航按鈕白字清晰 */
+.leaflet-container a.btn-primary,
+.leaflet-container a.btn-primary:hover,
+.leaflet-container a.btn-primary:focus-visible,
+.leaflet-container a.btn-primary:visited {
+  color: #FFFFFF;
+}
+
+.leaflet-container a.btn-secondary,
+.leaflet-container a.btn-secondary:hover,
+.leaflet-container a.btn-secondary:focus-visible,
+.leaflet-container a.btn-secondary:visited {
+  color: var(--color-text);
+}
+
 /* 桌面版（> 768px）：左側固定純白側邊欄 380px + 右側滿版地圖 */
 @media (min-width: 769px) {
   .app-shell {
