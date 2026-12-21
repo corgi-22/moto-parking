@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://cdnjs.cloudflare.com; style-src 'self' https://unpkg.com 'unsafe-inline'; img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; connect-src 'self' https://docs.google.com https://*.googleusercontent.com; frame-src https://docs.google.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://docs.google.com;">
+  <title>機車停車點群眾回報平台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231A73E8'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23FFFFFF'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%231A73E8'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="mode-browse">
+  <div class="app-shell">
+    <!-- 左側側邊欄（桌面版）/ 底部抽屜（手機版） -->
+    <aside class="sidebar" id="sidebar" aria-label="附近停車點列表">
+      <!-- 手機版抽屜拖曳把手 -->
+      <button type="button" class="sheet-handle-btn" id="sheet-toggle" aria-expanded="false" aria-controls="sidebar-content">
+        <span class="sheet-grabber" aria-hidden="true"></span>
+        <span class="sheet-summary">
+          <strong class="sheet-title">附近停車點</strong>
+          <span class="sheet-count" id="sheet-count">載入中</span>
+        </span>
+      </button>
+
+      <!-- 桌面版標題列 -->
+      <header class="sidebar-header">
+        <h1 class="app-title">🛵 機車停車點回報</h1>
+        <p class="app-subtitle" id="status-text">正在取得你的位置…</p>
+      </header>
+
+      <!-- 篩選列（桌面版內嵌於側邊欄；手機版會透過 CSS 懸浮於地圖上方） -->
+      <nav class="filter-bar" id="filter-bar" aria-label="狀態篩選與定位">
+        <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true">全部</button>
+        <button type="button" class="filter-pill" data-filter="available" aria-pressed="false">
+          <span class="dot dot-available" aria-hidden="true"></span>有位子
+        </button>
+        <button type="button" class="filter-pill" data-filter="limited" aria-pressed="false">
+          <span class="dot dot-limited" aria-hidden="true"></span>快滿了
+        </button>
+        <button type="button" class="filter-pill filter-pill-locate" id="btn-relocate">📍 重新定位</button>
+      </nav>
+
+      <!-- 系統通知條（定位失敗、重新整理提示等） -->
+      <div class="notice-banner is-hidden" id="notice-banner" role="status" aria-live="polite"></div>
+
+      <!-- 停車點清單內容區 -->
+      <div class="sidebar-content" id="sidebar-content">
+        <div class="list-header">
+          <h2 class="list-title">附近停車點 <span class="list-count" id="list-count"></span></h2>
+          <button type="button" class="btn-refresh-inline" id="btn-refresh-list" aria-label="重新整理資料">重整</button>
+        </div>
+        <div class="spot-list" id="spot-list">
+          <div class="state-box state-loading">
+            <div class="skeleton-card"></div>
+            <div class="skeleton-card"></div>
+            <p class="state-text">載入停車點資料中…</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 地圖主容器 -->
+    <main class="map-stage" aria-label="停車點地圖">
+      <div id="map"></div>
+
+      <!-- 回報模式頂部提示條 -->
+      <div class="report-top-banner is-hidden" id="report-top-banner" role="status">
+        點擊地圖選取<strong>新停車點</strong>位置（可拖曳圖釘微調）
+      </div>
+
+      <!-- 瀏覽模式右下角懸浮回報按鈕 -->
+      <button type="button" class="fab-report" id="fab-report" aria-label="回報車位">
+        ＋ 回報車位
+      </button>
+
+      <!-- 回報模式底部選點控制列 -->
+      <section class="report-bottom-bar is-hidden" id="report-bottom-bar" aria-label="選取回報位置">
+        <div class="report-coord-row">
+          <span class="report-coord-label">選取座標</span>
+          <code class="report-coord-value" id="report-coord-display">--</code>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="btn btn-secondary btn-use-location is-hidden" id="btn-use-my-location">
+            帶入我的目前位置
+          </button>
+          <div class="report-actions-main">
+            <button type="button" class="btn btn-secondary" id="btn-cancel-report">取消／返回瀏覽</button>
+            <button type="button" class="btn btn-primary" id="btn-confirm-location">確認位置並填寫表單</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 回報表單 Modal -->
+  <div class="modal-backdrop is-hidden" id="form-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-panel">
+      <header class="modal-header">
+        <h2 class="modal-title" id="modal-title">➕ 新增停車點</h2>
+        <button type="button" class="modal-close" id="btn-modal-close" aria-label="關閉表單">✕</button>
+      </header>
+
+      <div class="modal-body" id="modal-body">
+        <p class="modal-info is-hidden" id="modal-update-tip">
+          已自動帶入名稱與座標，請直接選擇最新車況（<strong>請勿修改停車點名稱</strong>，以免系統視為新點位）。
+        </p>
+
+        <p class="modal-warning is-hidden" id="modal-far-warning" role="alert"></p>
+
+        <div class="modal-meta">
+          <span class="modal-meta-label">預填座標</span>
+          <code class="modal-meta-coord" id="modal-coord-text">--</code>
+        </div>
+
+        <p class="modal-hint">若剛送出尚未顯示，請稍等約 30 秒後再點一次重新整理。</p>
+
+        <iframe
+          id="google-form-iframe"
+          class="form-iframe"
+          title="機車停車點回報表單"
+          src=""
+          loading="lazy"
+          referrerpolicy="no-referrer-when-downgrade"
+        >載入中…</iframe>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="btn-modal-cancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btn-modal-done">送出完成，重新整理資料</button>
+      </footer>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js" integrity="sha384-D/t0ZMqQW31H3az8ktEiNb39wyKnS82iFY52QPACM+IjKW3jDUhyIgh2PApRqJZs" crossorigin="anonymous"></script>
+  <script src="app.js"></script>
+</body>
+</html>

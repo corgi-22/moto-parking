@@ -1,0 +1,9 @@
+# 忽略 AI 開發規範與指示檔
+AGENT.md
+
+# 順便忽略常見的作業系統與編輯器垃圾檔（建議一起加上）
+.DS_Store
+Thumbs.db
+.vscode/
+
+manual/
